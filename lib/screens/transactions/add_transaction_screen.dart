@@ -353,7 +353,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     }
   }
 
-  void _saveTransaction() {
+  Future<void> _saveTransaction() async {
     if (_amountController.text.isEmpty || _selectedCategory == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -390,7 +390,8 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       paymentMethod: _paymentMethod,
     );
 
-    provider.addTransaction(transaction);
+    await provider.addTransaction(transaction);
+    if (!mounted) return;
     Navigator.of(context).pop();
 
     ScaffoldMessenger.of(context).showSnackBar(

@@ -2,22 +2,43 @@ import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 import '../models/transaction_model.dart';
 import '../models/household_model.dart';
-import '../services/mock_data_service.dart';
+import '../services/database_service.dart';
 
 class BudgetProvider extends ChangeNotifier {
   final _uuid = const Uuid();
-  late HouseholdModel _household;
-  late List<TransactionModel> _transactions;
+  HouseholdModel _household = const HouseholdModel(
+    id: 'household_1',
+    name: 'عائلتي',
+    ownerId: 'user_1',
+    members: [],
+  );
+  List<TransactionModel> _transactions = [];
   String _currentUserId = 'user_1';
+  bool _isLoading = true;
 
   BudgetProvider() {
-    _household = MockDataService.getMockHousehold();
-    _transactions = MockDataService.getMockTransactions();
+    _loadData();
   }
 
   HouseholdModel get household => _household;
   List<TransactionModel> get transactions => _transactions;
   String get currentUserId => _currentUserId;
+  bool get isLoading => _isLoading;
+
+  Future<void> _loadData() async {
+    _isLoading = true;
+    notifyListeners();
+
+    _household = await DatabaseService.getHousehold();
+    _transactions = await DatabaseService.getTransactions();
+
+    _isLoading = false;
+    notifyListeners();
+  }
+
+  Future<void> refreshData() async {
+    await _loadData();
+  }
 
   void setCurrentUser(String userId) {
     _currentUserId = userId;
@@ -79,13 +100,15 @@ class BudgetProvider extends ChangeNotifier {
   }
 
   // CRUD operations
-  void addTransaction(TransactionModel transaction) {
+  Future<void> addTransaction(TransactionModel transaction) async {
     final newTransaction = transaction.copyWith(id: _uuid.v4());
+    await DatabaseService.insertTransaction(newTransaction);
     _transactions.add(newTransaction);
     notifyListeners();
   }
 
-  void updateTransaction(TransactionModel transaction) {
+  Future<void> updateTransaction(TransactionModel transaction) async {
+    await DatabaseService.updateTransaction(transaction);
     final index = _transactions.indexWhere((t) => t.id == transaction.id);
     if (index != -1) {
       _transactions[index] = transaction;
@@ -93,7 +116,8 @@ class BudgetProvider extends ChangeNotifier {
     }
   }
 
-  void deleteTransaction(String id) {
+  Future<void> deleteTransaction(String id) async {
+    await DatabaseService.deleteTransaction(id);
     _transactions.removeWhere((t) => t.id == id);
     notifyListeners();
   }
@@ -113,5 +137,18 @@ class BudgetProvider extends ChangeNotifier {
           t.categoryAr.contains(query) ||
           t.description.toLowerCase().contains(lower);
     }).toList();
+  }
+
+  Future<void> updatePreviousMonthBalance(double balance) async {
+    await DatabaseService.updatePreviousMonthBalance(_household.id, balance);
+    _household = HouseholdModel(
+      id: _household.id,
+      name: _household.name,
+      ownerId: _household.ownerId,
+      members: _household.members,
+      savingsGoals: _household.savingsGoals,
+      previousMonthBalance: balance,
+    );
+    notifyListeners();
   }
 }
